@@ -18,6 +18,7 @@ Legacy `libfers` history remains in `packages/libfers/CHANGELOG.md`.
 
 - Apply XML random seeds before constructing stochastic models and retain generated seeds for replay.
 - Preserve the accepted world, parameters, and master generator after rejected JSON replacements.
+- Retain pulse boundary samples when propagation delay shifts the interpolation window.
 - Correct parabolic antenna boresight gain and preserve its near-axis continuity.
 - Retain zero-valued samples when ADC quantization is enabled.
 - Join pulsed finalizer workers during normal completion and exception cleanup.

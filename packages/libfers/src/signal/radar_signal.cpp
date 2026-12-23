@@ -491,14 +491,15 @@ namespace fers_signal
 	ComplexType Signal::performConvolution(const int i, const RealType* filt, const int filtLength,
 										   const RealType amplitude, const int iSampleUnwrap) const noexcept
 	{
-		const int start = std::max(-filtLength / 2, -i);
-		const int end = std::min(filtLength / 2, static_cast<int>(_size) - i);
+		const int center = i + iSampleUnwrap;
+		const int start = std::max(-filtLength / 2, -center);
+		const int end = std::min(filtLength / 2, static_cast<int>(_size) - center);
 
 		ComplexType accum(0.0, 0.0);
 
 		for (int j = start; j < end; ++j)
 		{
-			const int sample_idx = i + j + iSampleUnwrap;
+			const int sample_idx = center + j;
 			const int filt_idx = j + filtLength / 2;
 			if (sample_idx >= 0 && sample_idx < static_cast<int>(_size) && filt_idx >= 0 && filt_idx < filtLength)
 			{

@@ -363,6 +363,85 @@ TEST_CASE("Signal render responds to fractional delay", "[signal][radar]")
 	REQUIRE_THAT(data[sample_index].imag(), WithinAbs(expected.imag(), 1e-6));
 }
 
+TEST_CASE("Signal render keeps pulse boundary samples under delay", "[signal][radar]")
+{
+	ParamGuard const guard;
+	params::setOversampleRatio(1);
+
+	constexpr int sample_count = 8;
+	const int half_length = static_cast<int>(params::renderFilterLength() / 2);
+	const std::vector<interp::InterpPoint> points = {{1.0, 0.0, 0.0, 0.0}};
+
+	for (const int impulse : {0, sample_count - 1})
+	{
+		std::vector<ComplexType> input(sample_count);
+		input[static_cast<std::size_t>(impulse)] = {1.0, 0.0};
+		fers_signal::Signal signal;
+		signal.load(input, sample_count, 1.0);
+
+		for (const RealType delay : {-1.75, -0.25, 0.25, 1.75})
+		{
+			const int shift = static_cast<int>(std::floor(-delay));
+			const auto filter = interp::InterpFilter::getInstance().getFilter(-delay - shift);
+
+			unsigned size = 0;
+			const auto data = signal.render(points, size, delay);
+
+			REQUIRE(size == sample_count);
+			for (int i = 0; i < sample_count; ++i)
+			{
+				CAPTURE(impulse, delay, i);
+				const int tap = impulse - i - shift;
+				const RealType expected = tap >= -half_length && tap < half_length
+					? filter[static_cast<std::size_t>(tap + half_length)]
+					: 0.0;
+				REQUIRE_THAT(data[static_cast<std::size_t>(i)].real(), WithinAbs(expected, 1e-12));
+				REQUIRE_THAT(data[static_cast<std::size_t>(i)].imag(), WithinAbs(0.0, 1e-12));
+			}
+		}
+	}
+}
+
+TEST_CASE("Signal render keeps pulse boundary samples when delay changes within the pulse", "[signal][radar]")
+{
+	ParamGuard const guard;
+	params::setOversampleRatio(1);
+
+	constexpr int sample_count = 8;
+	const int half_length = static_cast<int>(params::renderFilterLength() / 2);
+
+	for (const RealType delay_change : {-3.5, 3.5})
+	{
+		const std::vector<interp::InterpPoint> points = {{1.0, 0.0, 10.0, 0.0},
+														 {1.0, sample_count, 10.0 + delay_change, 0.0}};
+		for (const int impulse : {0, sample_count - 1})
+		{
+			std::vector<ComplexType> input(sample_count);
+			input[static_cast<std::size_t>(impulse)] = {1.0, 0.0};
+			fers_signal::Signal signal;
+			signal.load(input, sample_count, 1.0);
+
+			unsigned size = 0;
+			const auto data = signal.render(points, size, 0.0);
+
+			REQUIRE(size == sample_count);
+			for (int i = 0; i < sample_count; ++i)
+			{
+				CAPTURE(impulse, delay_change, i);
+				const RealType advance = -delay_change * i / sample_count;
+				const int shift = static_cast<int>(std::floor(advance));
+				const auto filter = interp::InterpFilter::getInstance().getFilter(advance - shift);
+				const int tap = impulse - i - shift;
+				const RealType expected = tap >= -half_length && tap < half_length
+					? filter[static_cast<std::size_t>(tap + half_length)]
+					: 0.0;
+				REQUIRE_THAT(data[static_cast<std::size_t>(i)].real(), WithinAbs(expected, 1e-12));
+				REQUIRE_THAT(data[static_cast<std::size_t>(i)].imag(), WithinAbs(0.0, 1e-12));
+			}
+		}
+	}
+}
+
 TEST_CASE("Signal renderSlice matches cropped full response with padding", "[signal][radar]")
 {
 	ParamGuard const guard;
